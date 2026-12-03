@@ -2349,9 +2349,12 @@ class PdfWriter(PdfDocCommon):
         if text_filters and to_delete & ObjectDeletionFlag.TEXT:
             font_ids_to_delete = text_filters.get("font_ids", [])
 
-        i = 0
-        while i < len(content.operations):
-            operands, operator = content.operations[i]
+        # Collect the operations to keep in one pass: deleting them one by one
+        # from a list of millions of operations moves the rest of it each time.
+        operations = content.operations
+        kept = []
+        for operation in operations:
+            operands, operator = operation
             if operator == b"q":
                 font_id_stack.append(font_id)
             elif operator == b"Q":
@@ -2376,11 +2379,10 @@ class PdfWriter(PdfDocCommon):
                     and text_filters
                     and font_id not in font_ids_to_delete
                 ):
-                    i += 1
-                else:
-                    del content.operations[i]
+                    kept.append(operation)
             else:
-                i += 1
+                kept.append(operation)
+        operations[:] = kept
         content.get_data()  # this ensures ._data is rebuilt from the .operations
 
     def _remove_objects_from_page__clean_forms(
