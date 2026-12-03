@@ -2821,3 +2821,53 @@ def test_add_transformation__parsed_content():
     assert operator == b"cm"
     assert [float(operand) for operand in operands] == [1, 0, 0, 1, 3, 4]
     assert result.operations[1][1] == b"re"
+
+
+def test_merge_resources__sorted_keys_and_renames() -> None:
+    writer = PdfWriter()
+    page = writer.add_blank_page(100, 100)
+    res1 = DictionaryObject(
+        {
+            NameObject("/XObject"): DictionaryObject(
+                {NameObject("/Fm2"): NumberObject(2), NameObject("/Fm0"): NumberObject(0)}
+            )
+        }
+    )
+    res2 = DictionaryObject(
+        {
+            NameObject("/XObject"): DictionaryObject(
+                {
+                    NameObject("/Fm1"): NumberObject(10),
+                    NameObject("/Fm0"): NumberObject(0),  # the same value: kept, not renamed
+                    NameObject("/Fm2"): NumberObject(12),  # another value: renamed
+                }
+            )
+        }
+    )
+
+    merged, renames = page._merge_resources(res1, res2, "/XObject")
+
+    assert list(merged.items()) == [
+        ("/Fm0", 0),
+        ("/Fm1", 10),
+        ("/Fm2", 2),
+        ("/Fm2-0", 12),
+    ]
+    assert renames == {"/Fm2": "/Fm2-0"}
+
+
+def test_merge_resources__nothing_to_merge_keeps_the_order() -> None:
+    writer = PdfWriter()
+    page = writer.add_blank_page(100, 100)
+    res1 = DictionaryObject(
+        {
+            NameObject("/XObject"): DictionaryObject(
+                {NameObject("/Fm2"): NumberObject(2), NameObject("/Fm0"): NumberObject(0)}
+            )
+        }
+    )
+
+    merged, renames = page._merge_resources(res1, DictionaryObject(), "/XObject")
+
+    assert list(merged) == ["/Fm2", "/Fm0"]
+    assert renames == {}

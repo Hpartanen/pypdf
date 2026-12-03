@@ -1100,6 +1100,9 @@ class PageObject(DictionaryObject):
                         merged_type_resources[new_name] = merged_type_resources[new_name].indirect_reference
                 else:
                     merged_type_resources[new_name] = page2_type_resources.raw_get(key)
+        # Sorting once at the end gives the same keys and order as sorting after
+        # each merged key, which took quadratic time for pages with many resources.
+        if page2_type_resources:
             lst = sorted(merged_type_resources.items())
             merged_type_resources.clear()
             for el in lst:
